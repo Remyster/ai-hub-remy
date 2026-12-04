@@ -721,6 +721,54 @@ overschreven door de versleutelde waarde. Vandaar de knop.
 
 ## Changelog
 
+### 4 december 2026 — Prompt Builder in hub-stijl, en beter in prompten
+
+**Uiterlijk.** Het "Edgerunners"-cockpit van 21 september is weg: rail, key-art, scanlines,
+fasebalk, statusbalk, monospace in hoofdletters en hoeken van 0px (CSS-blok, markup en het
+`pbx`-script, samen ~720 regels). Nu een paneel zoals de rest van de hub: `--bg-elevated`,
+Plus Jakarta Sans, `--r-paneel`, de seizoensband bovenaan en genummerde blokken met een
+gekleurde rand links (`.pb-blok` met `--c:var(--sN)`), net als de kaarten. Desktop: links
+invoer (1-4), rechts het resultaat (5), dat met `position:sticky` blijft staan. Onder 900px
+één kolom, schermvullend. Alle id's en handlers zijn gelijk gebleven. **Bewust weg:** de rail
+die Pipeline, Council enz. binnen de builder opende; die staan gewoon in de hub. De vier
+`art-*.jpg` staan nog in de repo en in `sw.js` (precache), alleen niet meer in gebruik.
+
+**Prompten, op basis van de officiële gidsen** (Anthropic, OpenAI, Google, Perplexity,
+nagelezen 4 december):
+- `PB_PLATFORMS` herschreven: per AI wat de maker zelf adviseert (Claude: expliciet, het
+  waarom erbij, XML-tags, data boven en vraag onder, geen HOOFDLETTERS; ChatGPT: resultaat
+  eerst, lengte in getallen, geen "denk stap voor stap"; Gemini: context eerst en vraag als
+  laatste, standaard kort; Perplexity: zoekvraag met vaktermen, geen rollenspel of voorbeelden,
+  geen URL's in de tekst). Nieuw veld `hint`: één zin voor Remy onder de platformknoppen.
+- `PB_KWALITEIT`: de zeven kernpunten (doel + waarom, context, concrete taak, vorm,
+  **klaar als**, eerlijkheid, materiaal apart) plus schrijfregels. Gaat mee in genereren,
+  Meerdere, 3 stappen en verfijnen via `pbSysteemPrompt()`, zodat die vier niet uit elkaar lopen.
+  Vervangt het vijfdelige skelet van 2 september.
+- **Notities zonder extra call**: het model zet onder `=== NOTITIES ===` wat het toevoegde en
+  welke `[PLACEHOLDERS]` nog in te vullen zijn; `pbSplitNotities()` knipt dat eraf. Ontbreekt de
+  scheidingsregel, dan is alles prompt.
+- **Promptmeter** (`pbMeter()` / `pbMeterRender()`): lokaal, geen API. Score op doel, context,
+  vorm, omvang, klaar-als en eerlijkheid, plus waarschuwingen voor hoofdletter-geschreeuw
+  (`PB_AFKORTINGEN` sluit JSON, HTML enz. uit), veel verboden, erg kort en open placeholders.
+  Bij Beeld tellen klaar-als en eerlijkheid niet mee.
+- **🩺 Laat mijn prompt checken** (`pbEigenPrompt()`): een eigen prompt plakken in hetzelfde
+  veld. `#pb-output` is daarom niet meer `readonly`.
+- Verfijnen: nieuw **🩺 Verbeter** (krijgt mee wat de meter mist) en **🎯 Doel + klaar-als**;
+  de vier oude instructies bijgewerkt. Verfijnen krijgt nu ook platform en kwaliteitsregels mee.
+- Genereren op `PB_OPTS` (`effort: 'medium'`, `max_tokens` 4000): iets meer nadenken voor
+  een fractie van een cent. Meerdere draait de AI's nu tegelijk (`Promise.all`), zelfde aantal calls.
+
+**Opgeruimd:** `showPbError()` bestond niet (Meerdere zonder key gaf een ReferenceError);
+`copyMultiPrompt` / `copyAllMultiPrompts` lazen `event` ná de await; de knop heette nog
+"Claude / Dex" en ChatGPT "GPT-4"; 3 stappen kon JSON met tekst ervoor niet lezen.
+
+Getest in Chrome op een lokale server met nagebootste Claude-API en Supabase (geen echte calls):
+11 script-blokken parsen, genereren (model, effort, systeemprompt met kwaliteitsregels en
+notitieregel, notities eraf geknipt, meter 6/6), een slechte prompt (0/6 met hoofdletters en
+verboden), Verbeter stuurt de gaten mee, Meerdere met 3 platforms tegelijk, 3 stappen, geen
+console-fouten. Telefoonbreedte via de mobiele regels op 390px: één kolom, niets steekt uit.
+**Niet getest:** een echte Haiku-call (de kwaliteit van de prompts zelf), en op een echte telefoon.
+
 ### 23 november 2026 — PandaPrint in de hub
 
 Nieuwe sectie **Hobby** (`#sec-hobby`, boven StekkerSlim) met een kaart naar `pandaprint.html`:
