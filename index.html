@@ -2295,6 +2295,19 @@ h1,h2,.section-title,.card h3{font-family:'JetBrains Mono',monospace !important;
   background:rgba(var(--s4),.08); border:1px solid rgba(var(--s4),.28); border-radius:var(--r-klein); }
 #pb-notities b{ color:var(--lees-tekst); }
 #pb-notities ul{ margin:4px 0 0 18px; padding:0; }
+#pb-invul{ display:none; margin-top:10px; padding:12px; font-size:13px; color:var(--lees-zacht);
+  background:rgba(var(--s3),.08); border:1px solid rgba(var(--s3),.3); border-radius:var(--r-klein); }
+#pb-invul > b{ color:var(--lees-tekst); display:block; }
+.pb-invul-sub{ display:block; font-size:12px; color:var(--lees-stil); margin:2px 0 8px; }
+.pb-invul-rij{ margin:10px 0; }
+.pb-invul-rij label{ display:block; color:var(--lees-tekst); margin-bottom:5px; }
+.pb-invul-onth{ font-size:11px; color:#A3BD9B; border:1px solid rgba(163,189,155,.35); border-radius:999px; padding:0 7px; margin-left:4px; }
+.pb-invul-opties{ display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px; }
+.pb-invul-optie{ font:inherit; font-size:12.5px; padding:4px 10px; border-radius:999px; cursor:pointer;
+  color:var(--lees-tekst); background:rgba(var(--s3),.1); border:1px solid rgba(var(--s3),.35); }
+.pb-invul-optie:hover{ background:rgba(var(--s3),.22); }
+.pb-invul-rij input, .pb-invul-rij textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:14px; padding:8px 10px;
+  color:var(--text); background:rgba(255,255,255,.03); border:1px solid var(--border); border-radius:var(--r-klein); resize:vertical; }
 #pb-refine-uitleg{ margin-top:8px; font-size:12.5px; line-height:1.6; color:var(--lees-zacht); }
 #pb-refine-uitleg summary{ cursor:pointer; color:var(--lees-stil); }
 #pb-refine-uitleg > div{ margin-top:6px; }
@@ -2317,7 +2330,7 @@ h1,h2,.section-title,.card h3{font-family:'JetBrains Mono',monospace !important;
   .pb-rechts{ position:static; }
   #pb-overlay .pb-title{ font-size:21px !important; }
   #pb-overlay textarea, #pb-overlay input, #pb-overlay select,
-  #pb-overlay #pb-input, #pb-overlay #pb-output{ font-size:16px !important; } /* anders zoomt iOS in */
+  #pb-overlay #pb-input, #pb-overlay #pb-output, .pb-invul-rij input, .pb-invul-rij textarea{ font-size:16px !important; } /* anders zoomt iOS in */
   .pb-knoppen .pb-generate{ flex:1 1 auto; }
 }
 /* het ronde ✦-knopje hoort niet boven een open builder te zweven */
@@ -2939,6 +2952,7 @@ header h1 .seizoen-teken{ -webkit-text-fill-color:initial; color:initial; }
           <div id="pb-output-wrap">
             <textarea id="pb-output" spellcheck="false" placeholder="Plak hier je eigen prompt..."></textarea>
             <div id="pb-meter"></div>
+            <div id="pb-invul"></div>
             <div id="pb-notities"></div>
             <div class="pb-actions">
               <button class="pb-copy" id="pb-copy-btn" onclick="copyPrompt()">📋 Kopieer</button>
@@ -8554,9 +8568,11 @@ const PB_UITVOER_REGEL = `
 UITVOER, precies in deze vorm:
 Eerst de prompt zelf, direct kopieerbaar, zonder inleiding en zonder aanhalingstekens eromheen.
 Dan een regel met alleen: ${PB_NOTITIE_SCHEIDING}
-Daaronder 1 tot 4 korte regels die met "- " beginnen, gericht aan de gebruiker (niet aan de AI):
-- wat je hebt toegevoegd dat niet in het ruwe idee stond, en waarom
-- welke [PLACEHOLDERS] de gebruiker nog moet invullen, als die er zijn
+Daaronder 1 tot 4 korte regels die met "- " beginnen, gericht aan de gebruiker (niet aan de AI): wat je hebt toegevoegd dat niet in het ruwe idee stond, en waarom.
+Daarna, voor elke [PLACEHOLDER] die in de prompt staat, één regel in precies deze vorm:
+- [NAAM] Korte vraag aan de gebruiker? | antwoord 1 | antwoord 2 | antwoord 3
+De vraag is gewone spreektaal ("Voor wie is de tekst?"), de antwoorden zijn 2 tot 4 waarschijnlijke keuzes. Bij een plak-blok ([PLAK HIER ...]) alleen de vraag, zonder antwoorden.
+Gebruik zo min mogelijk placeholders, hooguit 6: wat al in de context, het project of de antwoorden van de gebruiker staat, vul je direct in.
 Niets na de notities.`;
 
 // Genereren mag iets langer nadenken dan de rest: kost per prompt een fractie van een cent
@@ -8758,14 +8774,106 @@ function pbSplitNotities(tekst) {
   const m = String(tekst || '').match(/\n[ \t]*={2,}[ \t]*NOTITIES[ \t]*={2,}[ \t]*(\n|$)/i);
   if (!m) return { prompt: String(tekst || '').trim(), notities: [] };
   const prompt = tekst.slice(0, m.index).trim();
-  const notities = tekst.slice(m.index + m[0].length).split('\n')
-    .map(r => r.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean).slice(0, 5);
-  return { prompt, notities };
+  const regels = tekst.slice(m.index + m[0].length).split('\n')
+    .map(r => r.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+  // "[NAAM] Vraag? | optie | optie" is een invulvraag, de rest is een notitie
+  const vragen = {};
+  const notities = [];
+  regels.forEach(r => {
+    const v = r.match(/^\[([^\]]{2,42})\]\s*[:\-]?\s*(.+)$/);
+    if (!v) { notities.push(r); return; }
+    const delen = v[2].split('|').map(s => s.trim()).filter(Boolean);
+    vragen[v[1].trim().toUpperCase()] = { vraag: delen[0] || '', opties: delen.slice(1, 5) };
+  });
+  return { prompt, notities: notities.slice(0, 5), vragen };
 }
 
-function pbToonOutput(prompt, notities) {
+// ── Invullen ──
+// Elke [PLACEHOLDER] in de prompt wordt een vraag met een veld. De vragen en keuzes
+// komen uit hetzelfde antwoord als de prompt (geen extra call); zonder vraag valt hij
+// terug op de naam. Antwoorden worden onthouden per project, plak-blokken niet.
+const PB_INVUL_KEY = 'pb_invul_v1';
+const PB_PH_RE = /\[[A-ZÀ-Ý0-9][A-ZÀ-Ý0-9 _\-\/.,']{1,40}\]/g;
+let pbInvulVragen = {};
+let pbInvulWaarden = {};
+
+function pbInvulScope() {
+  return (pbModus === 'lopend' && pbProjectId) ? 'p' + pbProjectId : 'alg';
+}
+function pbInvulGeheugen() {
+  try { return JSON.parse(localStorage.getItem(PB_INVUL_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function pbIsPlakblok(naam) {
+  return /^PLAK|HUIDIGE VERSIE|\bTEKST\b|\bCODE\b|\bDATA\b/.test(naam);
+}
+function pbInvulOnthoud(naam, waarde) {
+  if (pbIsPlakblok(naam) || !waarde.trim()) return;
+  const g = pbInvulGeheugen();
+  [pbInvulScope(), 'alg'].forEach(s => { g[s] = g[s] || {}; g[s][naam] = waarde.trim(); });
+  try { localStorage.setItem(PB_INVUL_KEY, JSON.stringify(g)); } catch (e) {}
+}
+
+function pbInvulRender() {
+  const box = document.getElementById('pb-invul');
+  if (!box) return;
+  const t = document.getElementById('pb-output').value;
+  const namen = [...new Set(t.match(PB_PH_RE) || [])].map(p => p.slice(1, -1));
+  if (!namen.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const g = pbInvulGeheugen();
+  const eerder = Object.assign({}, g.alg || {}, g[pbInvulScope()] || {});
+  namen.forEach(n => {
+    if (pbInvulWaarden[n] === undefined && !pbIsPlakblok(n) && eerder[n]) pbInvulWaarden[n] = eerder[n];
+  });
+  box.innerHTML = '<b>Even invullen</b><span class="pb-invul-sub">Vul in wat je weet en klik op Invullen. Wat je leeg laat blijft als [PLAATSHOUDER] in de prompt staan.</span>' +
+    namen.map((n, i) => {
+      const q = pbInvulVragen[n] || {};
+      const vraag = q.vraag || (n.charAt(0) + n.slice(1).toLowerCase().replace(/_/g, ' ') + '?');
+      const w = pbInvulWaarden[n] || '';
+      const veld = pbIsPlakblok(n)
+        ? `<textarea data-i="${i}" rows="3" oninput="pbInvulZet(this)" placeholder="plak hier...">${escHtml(w)}</textarea>`
+        : `<input type="text" data-i="${i}" value="${escHtml(w)}" oninput="pbInvulZet(this)" placeholder="${escHtml(n)}">`;
+      const opties = (q.opties || []).map(o =>
+        `<button type="button" class="pb-invul-optie" onclick="pbInvulKies(${i}, this.textContent)">${escHtml(o)}</button>`).join('');
+      return `<div class="pb-invul-rij" data-naam="${escHtml(n)}">
+        <label>${escHtml(vraag)}${eerder[n] && !pbIsPlakblok(n) ? ' <span class="pb-invul-onth" title="Ingevuld met wat je de vorige keer gaf">onthouden</span>' : ''}</label>
+        ${opties ? `<div class="pb-invul-opties">${opties}</div>` : ''}${veld}</div>`;
+    }).join('') +
+    `<div class="pb-actions"><button class="pb-copy" onclick="pbInvullen()">✓ Invullen in prompt</button></div>`;
+  box.style.display = 'block';
+}
+function pbInvulNaam(i) {
+  return document.querySelectorAll('#pb-invul .pb-invul-rij')[i]?.dataset.naam;
+}
+function pbInvulZet(el) {
+  const n = pbInvulNaam(+el.dataset.i);
+  if (n) pbInvulWaarden[n] = el.value;
+}
+function pbInvulKies(i, tekst) {
+  const veld = document.querySelector(`#pb-invul [data-i="${i}"]`);
+  if (!veld) return;
+  veld.value = tekst;
+  pbInvulZet(veld);
+}
+// Zet de ingevulde waarden in de prompt. Geeft het aantal nog open plekken terug.
+function pbInvullen() {
+  const ta = document.getElementById('pb-output');
+  let t = ta.value;
+  Object.entries(pbInvulWaarden).forEach(([n, w]) => {
+    if (!w || !w.trim()) return;
+    if (!t.includes('[' + n + ']')) return;
+    t = t.split('[' + n + ']').join(w.trim());
+    pbInvulOnthoud(n, w);
+  });
+  ta.value = t;
+  pbMeterRender();
+  return new Set(t.match(PB_PH_RE) || []).size;
+}
+
+function pbToonOutput(prompt, notities, vragen) {
   const ta = document.getElementById('pb-output');
   ta.value = prompt;
+  pbInvulVragen = vragen || {};
+  pbInvulWaarden = {};
   document.getElementById('pb-leeg').style.display = 'none';
   document.getElementById('pb-output-wrap').style.display = 'block';
   document.getElementById('pb-send-council').style.display = (pbPlatform === 'council' && !pbMultiMode) ? 'inline-block' : 'none';
@@ -8840,6 +8948,7 @@ function pbMeterRender() {
   const el = document.getElementById('pb-meter');
   const t = document.getElementById('pb-output').value;
   if (!el) return;
+  pbInvulRender();
   if (!t.trim()) { el.innerHTML = ''; return; }
   const m = pbMeter(t, pbType);
   const kleur = m.score >= m.max - 1 ? 'var(--s5)' : (m.score >= m.max / 2 ? 'var(--s3)' : 'var(--s2)');
@@ -8854,6 +8963,8 @@ function pbEigenPrompt() {
   document.getElementById('pb-output-wrap').style.display = 'block';
   const ta = document.getElementById('pb-output');
   ta.value = '';
+  pbInvulVragen = {};
+  pbInvulWaarden = {};
   pbMeterRender();
   ta.focus();
 }
@@ -8908,9 +9019,9 @@ async function generatePrompt() {
     }
 
     const data = await res.json();
-    const { prompt, notities } = pbSplitNotities(claudeTekst(data));
+    const { prompt, notities, vragen } = pbSplitNotities(claudeTekst(data));
     if (!prompt) throw new Error('Leeg antwoord van Claude');
-    pbToonOutput(prompt, notities);
+    pbToonOutput(prompt, notities, vragen);
 
   } catch(err) {
     showPbError(err.message || 'Onbekende fout');
@@ -9104,10 +9215,11 @@ function pbSendToCouncil() {
 
 function copyPrompt() {
   const ta = document.getElementById('pb-output');
+  if (!ta.value) return;
+  const open = pbInvullen();   // wat al ingevuld is gaat mee, niet de placeholder
   const text = ta.value;
-  if (!text) return;
   const btn = document.getElementById('pb-copy-btn');
-  const klaar = () => { btn.textContent = '✓ Gekopieerd'; setTimeout(() => btn.textContent = '📋 Kopieer', 2000); };
+  const klaar = () => { btn.textContent = open ? `✓ Gekopieerd, ${open} nog open` : '✓ Gekopieerd'; setTimeout(() => btn.textContent = '📋 Kopieer', open ? 3500 : 2000); };
   navigator.clipboard.writeText(text).then(klaar).catch(() => {
     ta.select();
     try { document.execCommand('copy'); klaar(); } catch(e) {}

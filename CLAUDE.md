@@ -721,6 +721,31 @@ overschreven door de versleutelde waarde. Vandaar de knop.
 
 ## Changelog
 
+### 6 december 2026 — Prompt Builder: placeholders invullen met vragen
+
+Remy moest elke `[PLACEHOLDER]` zelf in de prompt opzoeken. Nu komt er onder het resultaat
+een blok **Even invullen** (`#pb-invul`, `pbInvulRender()`): per placeholder een vraag in
+gewone taal, 2 tot 4 klikbare antwoorden en een veld (een groot tekstvak bij plak-blokken).
+**✓ Invullen in prompt** (`pbInvullen()`) zet de antwoorden erin. **📋 Kopieer** doet dat ook
+eerst, en meldt "x nog open" als er iets leeg bleef. Een placeholder die vaker voorkomt vul
+je één keer in.
+- **Geen extra call:** het model zet de vragen onder `=== NOTITIES ===` als
+  `- [NAAM] Vraag? | optie | optie`, en `pbSplitNotities()` geeft die terug als `vragen`.
+  Zonder vraag wordt de naam het label. Alleen het gewone genereren levert vragen; na
+  verfijnen, en bij een eigen geplakte prompt, krijg je de velden zonder vragen. Meerdere
+  en 3 stappen hebben dit blok niet.
+- **Onthouden:** `pb_invul_v1` in localStorage, per project (`p<id>`, alleen bij Loopt al)
+  en algemeen (`alg`). Plak-blokken (`pbIsPlakblok`: PLAK, HUIDIGE VERSIE, TEKST, CODE, DATA)
+  worden niet onthouden. Dit bewaart alleen op dit apparaat.
+- `PB_UITVOER_REGEL` vraagt nu ook om zo min mogelijk placeholders (hooguit 6): wat al in de
+  context, het project of de uitvraag staat, vult het model zelf in.
+
+Getest met een node-harnas op de echte functies (14 controles): notities en vragen apart
+gelezen, fallback-label, tekstvak bij plak-blok, meervoudige vervanging, open-teller,
+onthouden zonder plak-blok, voorinvullen, HTML blijft tekst. Alle 11 script-blokken parsen.
+**Niet getest:** in de browser (Chrome-extensie niet verbonden) en met een echte Haiku-call,
+dus nog niet gezien of het model het vraagformaat netjes volgt.
+
 ### 4 december 2026 — Prompt Builder in hub-stijl, en beter in prompten
 
 **Uiterlijk.** Het "Edgerunners"-cockpit van 21 september is weg: rail, key-art, scanlines,
