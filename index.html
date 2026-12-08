@@ -40,6 +40,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+/* App-wissel (8 dec 2026): AI Hub, WerkHub en Werkplek als één geheel, zelfde login. In een iframe verborgen. */
+.app-wissel{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px;font:600 12.5px/1.2 system-ui,-apple-system,sans-serif}
+.app-wissel a{padding:5px 11px;border-radius:999px;border:1px solid rgba(128,128,128,.35);color:inherit;text-decoration:none;opacity:.8;white-space:nowrap}
+.app-wissel a:hover{opacity:1;background:rgba(128,128,128,.12)}
+.app-wissel a[aria-current="page"]{opacity:1;background:rgba(128,128,128,.18);border-color:rgba(128,128,128,.55);pointer-events:none}
+html.app-in-frame .app-wissel{display:none}
+</style>
+<style>
+/* Werk vandaag in de hero (8 dec 2026) */
+#hero-werk{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(128,128,128,.35);font-size:.86em}
+#hero-werk .hero-werk-kop{font-weight:700;margin-bottom:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+#hero-werk .hero-werk-kop a{font-weight:600;color:var(--acc);text-decoration:none;margin-left:auto}
+#hero-werk .hero-werk-regel{padding:2px 0;line-height:1.35}
+</style>
+<style>
 :root {
   --bg-grad: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(var(--acc-rgb),0.06), transparent);
   --surface: rgba(255,255,255,0.03);
@@ -2806,7 +2821,6 @@ header h1 .seizoen-teken{ -webkit-text-fill-color:initial; color:initial; }
   else build();
 })();
 </script>
-
 </head>
 <body>
 
@@ -3526,6 +3540,7 @@ header h1 .seizoen-teken{ -webkit-text-fill-color:initial; color:initial; }
 
   <header>
     <h1>🧠 Remy AI Hub</h1>
+    <nav class="app-wissel" aria-label="Wissel van app"><a href="https://remyster.github.io/ai-hub-remy/" aria-current="page">🧠 AI Hub</a><a href="https://remyster.github.io/solo-leveling/">💼 WerkHub</a><a href="https://remyster.github.io/ipad-werkplek/">🧰 Werkplek</a></nav><script>try{if(window.top!==window.self)document.documentElement.classList.add("app-in-frame")}catch(e){document.documentElement.classList.add("app-in-frame")}</script>
     <div class="clock" id="clock">laden...</div>
     <nav id="hb-links" aria-label="Snelkoppelingen">
       <a href="https://mail.google.com/" class="hbtn hbtn-muted" target="_blank" rel="noopener noreferrer">📧 Gmail</a>
@@ -3550,7 +3565,7 @@ header h1 .seizoen-teken{ -webkit-text-fill-color:initial; color:initial; }
       <span class="hbtn hbtn-muted" id="hs-knop" onclick="hsKnopKlik()" title="Je persoonlijke gegevens staan versleuteld in de database. Ontgrendelen met je code of herstelcode.">🔒 Slot</span>
       <span class="hbtn hbtn-muted" onclick="slotWachtwoordWijzigen()" title="Kies een nieuw wachtwoord voor je hub-account">🔑 Wachtwoord</span>
       <span class="hbtn hbtn-muted" id="seizoen-knop" onclick="seizoenOpen()" title="Kleuren en sfeer per seizoen: automatisch of zelf kiezen">🎨 Seizoen</span>
-      <span class="hbtn hbtn-muted" onclick="hubUitloggen()" title="Meld je af op dit apparaat">🔓 Uitloggen</span>
+      <span class="hbtn hbtn-muted" onclick="hubUitloggen()" title="Meld je af op dit apparaat (ook WerkHub en Werkplek)">🔓 Uitloggen</span>
     </div>
   </header>
 
@@ -3560,6 +3575,7 @@ header h1 .seizoen-teken{ -webkit-text-fill-color:initial; color:initial; }
   <div id="hero-taak">
     <span class="hero-badge">📋 vandaag</span>
     <div id="hero-taken-lijst"><div class="skel-bar w100"></div><div class="skel-bar w80"></div><div class="skel-bar w60"></div></div>
+    <div id="hero-werk" hidden></div>
   </div>
   <div id="hero-weer" title="Weer op je huidige locatie">🌡️ —</div>
   <div id="hero-klok">--:--</div>
@@ -4031,7 +4047,65 @@ let hubSessies = (() => {
 
 function hubSessieBewaar() {
   try { localStorage.setItem(HUB_SESSIE_KEY, JSON.stringify(hubSessies)); } catch (e) {}
+  hubDeelSessie();
 }
+
+// ===== Eén login voor AI Hub, WerkHub en iPad Werkplek (8 december 2026) =====
+// Alle drie draaien op remyster.github.io (dus één localStorage) en loggen in op
+// hetzelfde account van project B. WerkHub en de Werkplek bewaren die login als
+// 'werkhub_auth' (Supabase-formaat), de hub als hub_sessie_v1.B. We houden ze gelijk:
+// wie ververst schrijft naar allebei, en wie leest pakt de nieuwste (latere vervaltijd).
+// Dat laatste is nodig omdat Supabase refresh-tokens roteert: met een oud token
+// verversen faalt zodra een andere app al ververst heeft.
+const HUB_GEDEELD_KEY = 'werkhub_auth';
+function hubJwtGebruiker(token) {
+  try {
+    const p = JSON.parse(atob(String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return p && p.sub ? { id: p.sub, email: p.email || '' } : null;
+  } catch (e) { return null; }
+}
+function hubGedeeldLees() {
+  try {
+    const w = JSON.parse(localStorage.getItem(HUB_GEDEELD_KEY) || 'null');
+    if (!w || typeof w.access_token !== 'string' || typeof w.refresh_token !== 'string') return null;
+    const vervalt = (typeof w.expires_at === 'number' ? w.expires_at * 1000 : 0);
+    return { access_token: w.access_token, refresh_token: w.refresh_token, verloopt: vervalt - 60 * 1000,
+      user: w.user && w.user.id ? { id: w.user.id, email: w.user.email || '' } : hubJwtGebruiker(w.access_token) };
+  } catch (e) { return null; }
+}
+// Neemt de gedeelde login over als die nieuwer is dan wat de hub heeft. Geeft true als er iets veranderde.
+function hubNeemGedeeld() {
+  const w = hubGedeeldLees();
+  if (!w) return false;
+  const b = hubSessies.B;
+  if (b && b.refresh_token === w.refresh_token) return false;
+  if (b && (b.verloopt || 0) >= w.verloopt) return false;
+  const bId = b && (b.user ? b.user.id : (hubJwtGebruiker(b.access_token) || {}).id);
+  if (bId && w.user && w.user.id !== bId) return false; // ander account: niet overnemen
+  hubSessies.B = w;
+  try { localStorage.setItem(HUB_SESSIE_KEY, JSON.stringify(hubSessies)); } catch (e) {}
+  return true;
+}
+// Schrijft de B-login van de hub door naar WerkHub/Werkplek, als die van de hub nieuwer is.
+function hubDeelSessie() {
+  const b = hubSessies.B;
+  if (!b || !b.access_token || !b.refresh_token) return;
+  const w = hubGedeeldLees();
+  if (w && (w.refresh_token === b.refresh_token || w.verloopt >= (b.verloopt || 0))) return;
+  const user = b.user || hubJwtGebruiker(b.access_token);
+  if (w && w.user && user && w.user.id !== user.id) return;
+  let oud = {};
+  try { oud = JSON.parse(localStorage.getItem(HUB_GEDEELD_KEY) || '{}') || {}; } catch (e) {}
+  const vervalt = Math.floor(((b.verloopt || Date.now()) + 60 * 1000) / 1000);
+  try {
+    localStorage.setItem(HUB_GEDEELD_KEY, JSON.stringify({
+      access_token: b.access_token, refresh_token: b.refresh_token, token_type: 'bearer',
+      expires_at: vervalt, expires_in: Math.max(60, vervalt - Math.floor(Date.now() / 1000)),
+      user: (oud.user && user && oud.user.id === user.id) ? oud.user : user
+    }));
+  } catch (e) {}
+}
+hubNeemGedeeld();
 
 // Het token dat in de Authorization-header gaat. Geen sessie? Dan de publishable
 // key, precies zoals vroeger — dat geeft na de policy-migratie een nette 401 die
@@ -4074,7 +4148,8 @@ async function hubLoginDb(db, wachtwoord) {
     access_token: data.access_token,
     refresh_token: data.refresh_token,
     // 60 seconden marge, zodat we nooit met een net-verlopen token aankloppen
-    verloopt: Date.now() + ((data.expires_in || 3600) - 60) * 1000
+    verloopt: Date.now() + ((data.expires_in || 3600) - 60) * 1000,
+    user: data.user && data.user.id ? { id: data.user.id, email: data.user.email || '' } : hubJwtGebruiker(data.access_token)
   };
   hubSessieBewaar();
 }
@@ -4083,6 +4158,9 @@ async function hubLoginDb(db, wachtwoord) {
 // weg (wachtwoord gewijzigd, sessie ingetrokken) en gooien we 'm weg, zodat het
 // loginscherm verschijnt in plaats van dat de hub blijft hangen op 401's.
 async function hubVernieuw(db) {
+  // Heeft WerkHub of de Werkplek al ververst? Dan die login gebruiken in plaats van
+  // met een inmiddels vervallen refresh-token aan te kloppen.
+  if (db === 'B' && hubNeemGedeeld() && hubSessies.B.verloopt > Date.now() + 5 * 60 * 1000) return true;
   const s = hubSessies[db];
   if (!s || !s.refresh_token) return false;
   const cfg = HUB_DB[db];
@@ -4097,11 +4175,13 @@ async function hubVernieuw(db) {
     hubSessies[db] = {
       access_token: data.access_token,
       refresh_token: data.refresh_token || s.refresh_token,
-      verloopt: Date.now() + ((data.expires_in || 3600) - 60) * 1000
+      verloopt: Date.now() + ((data.expires_in || 3600) - 60) * 1000,
+      user: s.user || hubJwtGebruiker(data.access_token)
     };
     hubSessieBewaar();
     return true;
   } catch (e) {
+    if (db === 'B' && hubNeemGedeeld()) return true; // een andere app was ons net voor
     delete hubSessies[db];
     hubSessieBewaar();
     return false;
@@ -4115,6 +4195,7 @@ let _hubVernieuwBezig = null;
 async function hubSessiesBijwerken(forceer) {
   if (_hubVernieuwBezig) return _hubVernieuwBezig;
   _hubVernieuwBezig = (async () => {
+    hubNeemGedeeld();
     for (const db of ['A', 'B']) {
       const s = hubSessies[db];
       if (!s) continue;
@@ -4128,7 +4209,8 @@ async function hubSessiesBijwerken(forceer) {
 
 function hubUitloggen() {
   hubSessies = {};
-  try { localStorage.removeItem(HUB_SESSIE_KEY); } catch (e) {}
+  // Eén login, dus ook één keer uitloggen: WerkHub en de Werkplek gaan mee.
+  try { localStorage.removeItem(HUB_SESSIE_KEY); localStorage.removeItem(HUB_GEDEELD_KEY); } catch (e) {}
   location.reload();
 }
 
@@ -12543,6 +12625,36 @@ function heroSyncHerinneringen(items) {
   if (gewijzigd) { remBewaar(lijst); remRenderKnop(); }
 }
 heroLoadTaak();
+
+// ── Werk van vandaag uit WerkHub + iPad Werkplek (8 dec 2026) ──
+// Zelfde account en database, dus de hub leest gewoon mee: open klusjes uit 🕒 Mijn dag
+// (werkplek_dag) en WerkHub-taken die urgent zijn of vandaag/eerder af moeten.
+// Alleen lezen; afvinken doe je in de Werkplek of WerkHub zelf.
+async function heroLoadWerk() {
+  const el = document.getElementById('hero-werk');
+  if (!el || !hubIngelogd()) return;
+  try {
+    const iso = heroVandaagIso();
+    const [dagR, taakR] = await Promise.all([
+      fetch(`${SB_URL}/rest/v1/werkplek_dag?datum=eq.${iso}&select=items,soort`, { headers: SB_GET_HDR }),
+      fetch(`${SB_URL}/rest/v1/work_tasks?status=neq.klaar&or=(deadline.lte.${iso},prioriteit.eq.urgent)&select=id,titel,deadline,prioriteit&order=deadline.asc.nullslast&limit=6`, { headers: SB_GET_HDR })
+    ]);
+    const dag = dagR.ok ? ((await dagR.json())[0] || null) : null;
+    const open = (dag && Array.isArray(dag.items) ? dag.items : []).filter(i => i && i.id !== '__meta__' && !i.klaar && !i.weg);
+    const taken = taakR.ok ? await taakR.json() : [];
+    if (!open.length && !taken.length) { el.hidden = true; return; }
+    const min = open.reduce((n, i) => n + (Number(i.min) || 0), 0);
+    const regels = [
+      ...open.slice(0, 4).map(i => `<div class="hero-werk-regel">🕒 ${escHtml(i.titel || '')}${i.min ? ` <span style="opacity:.6">${Number(i.min)} min</span>` : ''}</div>`),
+      ...taken.slice(0, 3).map(t => `<div class="hero-werk-regel">${t.prioriteit === 'urgent' ? '🔴' : '⏰'} ${escHtml(t.titel || '')}${t.deadline && t.deadline < iso ? ' <span style="color:#E5806F">te laat</span>' : ''}</div>`)
+    ];
+    el.innerHTML = `<div class="hero-werk-kop">💼 Werk vandaag${open.length ? ` · ${open.length} klusje${open.length === 1 ? '' : 's'}${min ? `, ${Math.round(min / 6) / 10} uur` : ''}` : ''}${taken.length ? ` · ${taken.length} urgent/deadline` : ''}
+      <a href="https://remyster.github.io/ipad-werkplek/" title="Open de Werkplek">→ Werkplek</a></div>${regels.join('')}`;
+    el.hidden = false;
+  } catch (e) { el.hidden = true; }
+}
+setTimeout(heroLoadWerk, 1500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) heroLoadWerk(); });
 
 // ── Vandaag: weer via Open-Meteo (gratis, geen API-key) ──
 // Belangrijk: de hub vraagt NOOIT uit zichzelf om je locatie. iOS Safari geeft toestemming

@@ -721,6 +721,34 @@ overschreven door de versleutelde waarde. Vandaar de knop.
 
 ## Changelog
 
+### 8 december 2026 — Eén geheel met WerkHub en iPad Werkplek
+
+Alle drie draaien op `remyster.github.io` (dus één localStorage) en loggen in op hetzelfde account
+van project B. Drie dingen:
+
+- **Eén login.** WerkHub en de Werkplek bewaren hun login als `werkhub_auth` (Supabase-formaat),
+  de hub als `hub_sessie_v1.B`. Wie inlogt of ververst schrijft naar allebei, wie leest pakt de
+  nieuwste (latere vervaltijd). Dat laatste moet: Supabase roteert refresh-tokens, dus met een oud
+  token verversen faalt zodra een andere app al ververst heeft. Functies: `hubNeemGedeeld()`,
+  `hubDeelSessie()` (vanuit `hubSessieBewaar`), en `hubVernieuw` kijkt eerst en na een mislukking
+  of een andere app hem voor was. Ander account in `werkhub_auth`? Dan wordt niets overgenomen.
+  🔓 Uitloggen logt overal uit. Zelfde logica in WerkHub (`js/kern.js`) en de Werkplek
+  (`connections.js`). Let op: een beginscherm-app op iOS heeft eigen opslag, daar log je apart in.
+- **App-wissel** (`.app-wissel`) onder de titel in alle drie: 🧠 AI Hub · 💼 WerkHub · 🧰 Werkplek.
+  Verborgen binnen een iframe (de Werkplek toont WerkHub en de hub als paneel). Op desktop staan
+  de links daardoor op de tweede regel.
+- **Gedeelde gegevens.** In de hero `#hero-werk` (`heroLoadWerk()`): open klusjes uit 🕒 Mijn dag
+  (`werkplek_dag`) en WerkHub-taken die urgent of over de deadline zijn. Alleen lezen. De Werkplek
+  kreeg op Vandaag de kaart 🏠 Uit je AI Hub: weekplanner van vandaag (afvinken werkt) en een
+  brain dump-vak (`brain_dumps`, status `nieuw`).
+
+Twee style-blokken staan bewust bovenaan de head, zodat de lagen WARM/NETJES/SEIZOENEN de laatste
+blijven. Let op: in de JS staat een HTML-template met een eigen `</head>`; een `rfind('</head>')`
+in een script raakt die in plaats van de echte. Cachenaam `ai-hub-v10`.
+Getest in Chromium met nagebootste database: login vanuit elke app overgenomen in de andere twee,
+verversen, ander account, overal uitloggen; kaarten met data; geen paginafouten; geen horizontaal
+scrollen op 390px. **Niet getest:** met de echte database en op de iPad/telefoon.
+
 ### 6 december 2026 — Prompt Builder: placeholders invullen met vragen
 
 Remy moest elke `[PLACEHOLDER]` zelf in de prompt opzoeken. Nu komt er onder het resultaat
