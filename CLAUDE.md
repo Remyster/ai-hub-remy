@@ -737,12 +737,13 @@ van project B. Drie dingen:
 - **App-wissel** (`.app-wissel`) onder de titel in alle drie: 🧠 AI Hub · 💼 WerkHub · 🧰 Werkplek.
   Verborgen binnen een iframe (de Werkplek toont WerkHub en de hub als paneel). Op desktop staan
   de links daardoor op de tweede regel.
-- **Gedeelde gegevens.** In de hero `#hero-werk` (`heroLoadWerk()`): open klusjes uit 🕒 Mijn dag
-  (`werkplek_dag`) en WerkHub-taken die urgent of over de deadline zijn. Alleen lezen. De Werkplek
+- **Gedeelde gegevens, maar één kant op.** Het blok 💼 Werk vandaag in de hero (`#hero-werk`) is
+  dezelfde dag weer weggehaald: Remy wil géén werk (WerkHub-opdrachten, Werkplek-klusjes) in de
+  AI Hub. De hub blijft privé; werk hoort in WerkHub en de Werkplek. De Werkplek
   kreeg op Vandaag de kaart 🏠 Uit je AI Hub: weekplanner van vandaag (afvinken werkt) en een
   brain dump-vak (`brain_dumps`, status `nieuw`).
 
-Twee style-blokken staan bewust bovenaan de head, zodat de lagen WARM/NETJES/SEIZOENEN de laatste
+Het style-blok van de app-wissel staat bewust bovenaan de head, zodat de lagen WARM/NETJES/SEIZOENEN de laatste
 blijven. Let op: in de JS staat een HTML-template met een eigen `</head>`; een `rfind('</head>')`
 in een script raakt die in plaats van de echte. Cachenaam `ai-hub-v10`.
 Getest in Chromium met nagebootste database: login vanuit elke app overgenomen in de andere twee,

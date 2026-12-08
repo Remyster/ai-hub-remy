@@ -48,13 +48,6 @@
 html.app-in-frame .app-wissel{display:none}
 </style>
 <style>
-/* Werk vandaag in de hero (8 dec 2026) */
-#hero-werk{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(128,128,128,.35);font-size:.86em}
-#hero-werk .hero-werk-kop{font-weight:700;margin-bottom:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
-#hero-werk .hero-werk-kop a{font-weight:600;color:var(--acc);text-decoration:none;margin-left:auto}
-#hero-werk .hero-werk-regel{padding:2px 0;line-height:1.35}
-</style>
-<style>
 :root {
   --bg-grad: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(var(--acc-rgb),0.06), transparent);
   --surface: rgba(255,255,255,0.03);
@@ -3575,7 +3568,6 @@ header h1 .seizoen-teken{ -webkit-text-fill-color:initial; color:initial; }
   <div id="hero-taak">
     <span class="hero-badge">📋 vandaag</span>
     <div id="hero-taken-lijst"><div class="skel-bar w100"></div><div class="skel-bar w80"></div><div class="skel-bar w60"></div></div>
-    <div id="hero-werk" hidden></div>
   </div>
   <div id="hero-weer" title="Weer op je huidige locatie">🌡️ —</div>
   <div id="hero-klok">--:--</div>
@@ -12625,36 +12617,6 @@ function heroSyncHerinneringen(items) {
   if (gewijzigd) { remBewaar(lijst); remRenderKnop(); }
 }
 heroLoadTaak();
-
-// ── Werk van vandaag uit WerkHub + iPad Werkplek (8 dec 2026) ──
-// Zelfde account en database, dus de hub leest gewoon mee: open klusjes uit 🕒 Mijn dag
-// (werkplek_dag) en WerkHub-taken die urgent zijn of vandaag/eerder af moeten.
-// Alleen lezen; afvinken doe je in de Werkplek of WerkHub zelf.
-async function heroLoadWerk() {
-  const el = document.getElementById('hero-werk');
-  if (!el || !hubIngelogd()) return;
-  try {
-    const iso = heroVandaagIso();
-    const [dagR, taakR] = await Promise.all([
-      fetch(`${SB_URL}/rest/v1/werkplek_dag?datum=eq.${iso}&select=items,soort`, { headers: SB_GET_HDR }),
-      fetch(`${SB_URL}/rest/v1/work_tasks?status=neq.klaar&or=(deadline.lte.${iso},prioriteit.eq.urgent)&select=id,titel,deadline,prioriteit&order=deadline.asc.nullslast&limit=6`, { headers: SB_GET_HDR })
-    ]);
-    const dag = dagR.ok ? ((await dagR.json())[0] || null) : null;
-    const open = (dag && Array.isArray(dag.items) ? dag.items : []).filter(i => i && i.id !== '__meta__' && !i.klaar && !i.weg);
-    const taken = taakR.ok ? await taakR.json() : [];
-    if (!open.length && !taken.length) { el.hidden = true; return; }
-    const min = open.reduce((n, i) => n + (Number(i.min) || 0), 0);
-    const regels = [
-      ...open.slice(0, 4).map(i => `<div class="hero-werk-regel">🕒 ${escHtml(i.titel || '')}${i.min ? ` <span style="opacity:.6">${Number(i.min)} min</span>` : ''}</div>`),
-      ...taken.slice(0, 3).map(t => `<div class="hero-werk-regel">${t.prioriteit === 'urgent' ? '🔴' : '⏰'} ${escHtml(t.titel || '')}${t.deadline && t.deadline < iso ? ' <span style="color:#E5806F">te laat</span>' : ''}</div>`)
-    ];
-    el.innerHTML = `<div class="hero-werk-kop">💼 Werk vandaag${open.length ? ` · ${open.length} klusje${open.length === 1 ? '' : 's'}${min ? `, ${Math.round(min / 6) / 10} uur` : ''}` : ''}${taken.length ? ` · ${taken.length} urgent/deadline` : ''}
-      <a href="https://remyster.github.io/ipad-werkplek/" title="Open de Werkplek">→ Werkplek</a></div>${regels.join('')}`;
-    el.hidden = false;
-  } catch (e) { el.hidden = true; }
-}
-setTimeout(heroLoadWerk, 1500);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) heroLoadWerk(); });
 
 // ── Vandaag: weer via Open-Meteo (gratis, geen API-key) ──
 // Belangrijk: de hub vraagt NOOIT uit zichzelf om je locatie. iOS Safari geeft toestemming
