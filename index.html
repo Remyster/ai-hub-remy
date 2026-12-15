@@ -3292,12 +3292,6 @@ header h1 .seizoen-teken{ -webkit-text-fill-color:initial; color:initial; }
 
     <div id="vl-content"><div class="vl-loading" style="text-align:left;"><div class="skel-bar w100"></div><div class="skel-bar w80"></div><div class="skel-bar w100"></div><div class="skel-bar w60"></div></div></div>
 
-    <!-- SPAARREKENINGEN -->
-    <div class="vl-cat">
-      <div class="vl-cat-header">💰 Spaarrekeningen</div>
-      <div id="vl-spaar-grid"><div class="vl-loading" style="text-align:left;"><div class="skel-bar w80"></div><div class="skel-bar w60"></div></div></div>
-    </div>
-
     <!-- REKENMACHINE -->
     <div class="vl-calc-wrap">
       <button class="vl-calc-toggle" onclick="toggleCalc()">
@@ -7278,7 +7272,7 @@ function wpExportIcs() {
 const MAANDEN = ['Januari','Februari','Maart','April','Mei','Juni','Juli','Augustus','September','Oktober','November','December'];
 const CAT_LABELS = { inkomen:'💚 Inkomen', onvoorzien:'⚠️ Onvoorzien', wonen:'🏠 Wonen', abonnement:'📱 Abonnementen', verzekering:'🛡️ Verzekeringen', auto:'🚗 Auto', belasting:'🏛️ Belasting', overig:'📦 Overig', sparen:'💰 Sparen' };
 
-let vlJaar, vlMaand, vlLasten=[], vlBetalingen=[], vlSpaar=[];
+let vlJaar, vlMaand, vlLasten=[], vlBetalingen=[];
 // Wat-als: id's van vaste lasten die tijdelijk buiten de berekening gehouden worden.
 // Puur UI-state, niet persistent — reset bij elke echte data-herlaad (open/maandwissel).
 let vlWatAlsUit = new Set();
@@ -7327,20 +7321,15 @@ async function loadVasteLasten() {
 
   try {
     // Haal lasten + betalingen parallel op
-    const [lasten, betalingen, spaar] = await Promise.all([
+    const [lasten, betalingen] = await Promise.all([
       sbGet('vaste_lasten', 'actief=eq.true&order=volgorde.asc'),
-      sbGet('betalingen', `jaar=eq.${vlJaar}&maand=eq.${vlMaand}`),
-      // Niet serverkant op naam sorteren: die kolom staat versleuteld, dus
-      // Postgres ziet ciphertext en sorteert willekeurig. Zie hsSorteerOpNaam().
-      sbGet('spaarrekeningen', '')
+      sbGet('betalingen', `jaar=eq.${vlJaar}&maand=eq.${vlMaand}`)
     ]);
 
     vlLasten    = Array.isArray(lasten)    ? lasten    : [];
     vlBetalingen= Array.isArray(betalingen)? betalingen: [];
-    vlSpaar     = hsSorteerOpNaam(Array.isArray(spaar) ? spaar : []);
 
     renderVasteLasten();
-    renderSpaar();
     vlLoadTrend();
     vlHeeftData = true;
   } catch(e) {
@@ -7528,23 +7517,6 @@ function renderVasteLasten() {
   vlOverzichtBereken(); // opnieuw nu de invoervelden van déze maand in de DOM staan
 }
 
-// Spaarrekening die bij een vaste-lastnaam hoort — alleen voor categorie 'sparen', anders matcht
-// de losse naam-check ook bijv. "Autoverzekering" of "Huisverzekering" op de "Auto"/"Huis"-spaarpot.
-function vlFindSpaarMatch(last) {
-  if (!last || last.categorie !== 'sparen') return null;
-  return vlSpaar.find(s =>
-    last.naam.toLowerCase().includes(s.naam.toLowerCase()) ||
-    s.naam.toLowerCase().includes(last.naam.toLowerCase())
-  ) || null;
-}
-async function vlAdjustSpaarSaldo(spaarMatch, delta) {
-  if (!spaarMatch || !delta) return;
-  const nieuwSaldo = Math.max(0, parseFloat(spaarMatch.saldo||0) + delta);
-  await sbPatch('spaarrekeningen', `id=eq.${spaarMatch.id}`, { saldo: nieuwSaldo, updated_at: new Date().toISOString() });
-  spaarMatch.saldo = nieuwSaldo;
-  renderSpaar();
-}
-
 // Verwacht = `vaste_lasten.bedrag`, werkelijk = het veld naast de rij. Een leeg veld
 // betekent: gewoon het verwachte bedrag. In `betalingen` staat dan het basisbedrag zelf.
 function vlBedragData(l) {
@@ -7592,12 +7564,6 @@ async function toggleBetaald(id) {
     btn.className = 'vl-betaal-btn ' + (nieuwBetaald?'paid':'open');
     btn.textContent = nieuwBetaald ? '✓ Betaald' : '○ Betalen';
   }
-
-  // Spaarrekening bijwerken — alleen voor echte spaarposten (categorie 'sparen').
-  // Op ✓ Betaald: bedrag erbij. Op terug naar ○ Betalen (mistoetsen ongedaan maken): bedrag er weer af,
-  // anders bleef het saldo staan alsof er nog een keer gestort was.
-  const spaarMatch = vlFindSpaarMatch(last);
-  if (spaarMatch) await vlAdjustSpaarSaldo(spaarMatch, nieuwBetaald ? huidigBedrag : -huidigBedrag);
 
   // Ververs betalingen lokaal
   if (bet) { bet.betaald = nieuwBetaald; bet.bedrag_betaald = huidigBedrag; }
@@ -7741,129 +7707,9 @@ async function updateBedrag(id, val) {
     inp.classList.add('vl-saved');
     setTimeout(() => inp.classList.remove('vl-saved'), 900);
   }
-  // Al ✓ Betaald en het bedrag wordt achteraf nog gewijzigd? Trek het verschil door naar de
-  // gekoppelde spaarrekening — anders klopt het spaarsaldo niet meer met wat er echt gestort is.
-  if (bet?.betaald && oudBedrag !== nieuwBedrag) {
-    const last = vlLasten.find(l => l.id === id);
-    const spaarMatch = vlFindSpaarMatch(last);
-    if (spaarMatch) await vlAdjustSpaarSaldo(spaarMatch, nieuwBedrag - oudBedrag);
-  }
   // Update overblijft berekening
   updateVlSaldo();
 }
-
-// spaar mutaties cache per pot
-let vlMutaties = {};
-
-async function loadSpaarMutaties(spaarId) {
-  const data = await sbGet('spaar_mutaties', `spaarrekening_id=eq.${spaarId}&order=datum.desc&limit=20`);
-  vlMutaties[spaarId] = Array.isArray(data) ? data : [];
-  renderSpaarHistory(spaarId);
-}
-
-function renderSpaar() {
-  if (!vlSpaar.length) { document.getElementById('vl-spaar-grid').innerHTML = '<div class="vl-loading">Geen spaarrekeningen gevonden</div>'; return; }
-  
-  const totaal = vlSpaar.reduce((s,p) => s + parseFloat(p.saldo||0), 0);
-  
-  let html = `<div class="vl-spaar-totaal">
-    <span class="vl-spaar-totaal-label">💰 Totaal spaarsaldo</span>
-    <span class="vl-spaar-totaal-val" id="spaar-totaal-val">${euroFmt(totaal)}</span>
-  </div>
-  <div class="vl-spaar-grid-new">`;
-
-  vlSpaar.forEach(s => {
-    html += `<div class="vl-spaar-box-new" id="spaar-box-${s.id}">
-      <div class="vl-spaar-top">
-        <div class="vl-spaar-naam-new">${escHtml(s.naam)}</div>
-        <div class="vl-spaar-saldo-new" id="spaar-saldo-${s.id}">${euroFmt(s.saldo)}</div>
-      </div>
-      <div class="vl-spaar-actions">
-        <input class="vl-spaar-inp-new" type="number" step="0.01" placeholder="Bedrag..." id="spaar-inp-${s.id}">
-        <button class="vl-spaar-plus" onclick="spaarMutatie(${s.id}, 'storting')">+ In</button>
-        <button class="vl-spaar-min" onclick="spaarMutatie(${s.id}, 'opname')">− Uit</button>
-      </div>
-      <button class="vl-spaar-hist-toggle" onclick="toggleSpaarHist(${s.id})">▾ Geschiedenis</button>
-      <div class="vl-spaar-history" id="spaar-hist-${s.id}">
-        <div style="font-size:0.7em;color:var(--muted);padding:4px 0;">Laden...</div>
-      </div>
-    </div>`;
-  });
-
-  html += '</div>';
-  document.getElementById('vl-spaar-grid').innerHTML = html;
-}
-
-function renderSpaarHistory(spaarId) {
-  const el = document.getElementById('spaar-hist-'+spaarId);
-  if (!el) return;
-  const muts = vlMutaties[spaarId] || [];
-  if (!muts.length) { el.innerHTML = '<div style="font-size:0.7em;color:var(--muted);padding:4px 0;">Nog geen mutaties</div>'; return; }
-  el.innerHTML = muts.map(m => {
-    const d = new Date(m.datum);
-    const datum = `${d.getDate()} ${['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'][d.getMonth()]}`;
-    const klasse = m.type === 'storting' ? 'vl-mut-plus' : 'vl-mut-min';
-    const prefix = m.type === 'storting' ? '+' : '−';
-    return `<div class="vl-mut-item">
-      <span class="${klasse}">${prefix} ${euroFmt(m.bedrag)}</span>
-      ${m.omschrijving ? `<span style="color:var(--muted);font-size:0.9em;">${escHtml(m.omschrijving)}</span>` : ''}
-      <span class="vl-mut-datum">${datum}</span>
-    </div>`;
-  }).join('');
-}
-
-function toggleSpaarHist(id) {
-  const el = document.getElementById('spaar-hist-'+id);
-  if (!el) return;
-  const isOpen = el.classList.toggle('open');
-  if (isOpen && !vlMutaties[id]) loadSpaarMutaties(id);
-  else if (isOpen) renderSpaarHistory(id);
-}
-
-async function spaarMutatie(id, type) {
-  const inp = document.getElementById('spaar-inp-'+id);
-  const val = parseFloat(inp?.value||0);
-  if (!val || val <= 0) { inp?.focus(); return; }
-  
-  const spaar = vlSpaar.find(s=>s.id===id);
-  if (!spaar) return;
-
-  const delta = type === 'storting' ? val : -val;
-  const nieuw = Math.max(0, parseFloat(spaar.saldo||0) + delta);
-
-  // Update saldo
-  await sbPatch('spaarrekeningen', `id=eq.${id}`, { saldo: nieuw, updated_at: new Date().toISOString() });
-  
-  // Voeg mutatie toe
-  await sbPost('spaar_mutaties', {
-    spaarrekening_id: id,
-    bedrag: val,
-    type: type,
-    datum: new Date().toISOString(),
-    omschrijving: null
-  });
-
-  spaar.saldo = nieuw;
-  inp.value = '';
-
-  // Update UI
-  const saldoEl = document.getElementById('spaar-saldo-'+id);
-  if (saldoEl) saldoEl.textContent = euroFmt(nieuw);
-
-  // Herlaad history als open
-  const hist = document.getElementById('spaar-hist-'+id);
-  if (hist?.classList.contains('open')) {
-    if (!vlMutaties[id]) vlMutaties[id] = [];
-    vlMutaties[id].unshift({ bedrag: val, type, datum: new Date().toISOString(), omschrijving: null });
-    renderSpaarHistory(id);
-  }
-
-  // Update totaal
-  const totaal = vlSpaar.reduce((s,p) => s + parseFloat(p.saldo||0), 0);
-  const totaalEl = document.getElementById('spaar-totaal-val');
-  if (totaalEl) totaalEl.textContent = euroFmt(totaal);
-}
-
 
 // ══ REKENING SALDO BEREKENING ══
 const VL_SALDO_KEY = 'remy_vl_saldo_' + new Date().toDateString();
@@ -7972,6 +7818,10 @@ function vlOverzichtBereken() {
   el.innerHTML = html;
 }
 
+// De om-de-maand-potten maakt Remy zelf over, en zijn ingevulde saldo is van vóór die
+// overboeking. ✓ Betaald mag ze dus niet uit "Over" halen: dan stond er ineens €300 te veel.
+const vlTeltAltijdInOver = l => l.naam === 'Auto sparen' || l.naam === 'Huis sparen';
+
 function updateVlSaldo() {
   vlOverzichtBereken();
   const saldo = parseFloat(document.getElementById('vl-saldo-input')?.value || 0);
@@ -7981,7 +7831,7 @@ function updateVlSaldo() {
     if (l.naam === 'Auto sparen' && !isAutoMaandCalc) return sum;
     if (l.naam === 'Huis sparen' && isAutoMaandCalc) return sum;
     const b = getBetaling(l.id);
-    if (b?.betaald) return sum;
+    if (b?.betaald && !vlTeltAltijdInOver(l)) return sum;
     return sum + vlBedrag(l);
   }, 0);
   const over = saldo - nogRaw;
@@ -8035,7 +7885,7 @@ function vlWatAlsBereken() {
     if (l.naam === 'Huis sparen' && isAutoMaandCalc) return sum;
     if (vlWatAlsUit.has(l.id)) return sum;
     const b = getBetaling(l.id);
-    if (b?.betaald) return sum;
+    if (b?.betaald && !vlTeltAltijdInOver(l)) return sum;
     return sum + vlBedrag(l);
   }, 0);
 
