@@ -721,6 +721,15 @@ overschreven door de versleutelde waarde. Vandaar de knop.
 
 ## Changelog
 
+### 16 december 2026 — Claude-automatisering (`.claude/`)
+
+Staat ook in `ipad-werkplek` en `solo-leveling` (StekkerSlim krijgt alleen de hooks). Wijzig je er één, doe de andere ook.
+- **Hook `check-syntax.mjs`** (na elke Edit/Write): `node --check` op .js, elk inline `<script>` in .html los, en JSON-LD door `JSON.parse`. Fout = Claude moet het eerst oplossen. Vervangt de handmatige "alle script-blokken parsen".
+- **Hook `push-main-vraag.mjs`** (vóór elke Bash): een push naar main vraagt altijd eerst bevestiging.
+- **Skill `pwa-oplever`**: pakt Claude vanzelf na elke wijziging: cachenaam in `sw.js` ophogen (`bump-sw.mjs`), testen, changelog, werktak pushen, vragen of het live mag.
+- **Skill `pwa-test`**: vaste Playwright-test met nep-database en nep-login op 390/820/1280px. Getest: alle drie de apps zonder fouten.
+- **Agent `supabase-poortwachter`**: leest migraties en edge functions na tegen de RLS-, geheimen- en niet-wissen-regels.
+
 ### 8 december 2026 — Eén geheel met WerkHub en iPad Werkplek
 
 Alle drie draaien op `remyster.github.io` (dus één localStorage) en loggen in op hetzelfde account
