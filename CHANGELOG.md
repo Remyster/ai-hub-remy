@@ -2,6 +2,11 @@
 
 Verplaatst uit CLAUDE.md op 15 december 2026 (dat bestand werd te groot). Nieuwste bovenaan.
 
+### 22 december 2026 — Kerstkwis: Kerstbal knallen en WC-rol race
+
+De sleerace is vervangen door "Kerstbal knallen" (tikken tot de bal knalt). Nieuw: "WC-rol race" (naar beneden swipen, 30 meter). Allebei zitten ook in "Alles door elkaar", dat nu 15 rondes heeft.
+Getest: beide spellen en de willekeurige modus met 12 nep-spelers. Niet getest: echt swipen op een telefoon.
+
 ### 22 december 2026 — Kerstkwis: willekeurige modus en vaste testvraag
 
 Nieuw spel "Alles door elkaar" (14 rondes: 5 quiz, 5 wie van ons, 1 wie schreef dit, 2 tekenen, 1 race). Het eerste spel van de avond opent altijd met `TESTVRAAG` met als enige keuze `TESTNAAM`. 36 extra vragen in `EIGEN`, die leveren ruim de helft van elk potje "Wie van ons?".
