@@ -2,6 +2,11 @@
 
 Verplaatst uit CLAUDE.md op 15 december 2026 (dat bestand werd te groot). Nieuwste bovenaan.
 
+### 22 december 2026 — Kerstkwis: publiek in plaats van muziek
+
+Achtergrondmuziek staat standaard uit (knop rechtsonder zet hem aan). Nieuw: echte opnames van gelach, applaus, gejuich en een traag klapje, als mp3 in het bestand ingebakken. Bron freesound.org: groepsgelach van Corsica_S (CC BY 3.0, staat vermeld op het startscherm), de rest CC0.
+Getest: hele avond met 12 nep-spelers, alle 10 opnames laden. Niet getest: hoe het klinkt.
+
 ### 22 december 2026 — Kerstkwis: 36 extra "Wie van ons?"-vragen
 
 Nu 60 in totaal, per potje 8 willekeurige. Getest: heel potje met 12 nep-spelers. Niet getest: live versie.
