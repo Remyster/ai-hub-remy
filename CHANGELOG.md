@@ -2,6 +2,10 @@
 
 Verplaatst uit CLAUDE.md op 15 december 2026 (dat bestand werd te groot). Nieuwste bovenaan.
 
+### 22 december 2026 — Kerstkwis (`kerst/index.html`)
+
+Los familiespel voor op de tv, staat verder los van de hub. Telefoons doen mee via QR en praten met de tv via Supabase Realtime broadcast (Project B, kanalen `kerst-*`). Er wordt niets in de database opgeslagen. Vragen aanpassen: zoek in het bestand op `const QUIZ`.
+
 ### 16 december 2026 — Claude-automatisering (`.claude/`)
 
 Staat ook in `ipad-werkplek` en `solo-leveling` (StekkerSlim krijgt alleen de hooks). Wijzig je er één, doe de andere ook.
