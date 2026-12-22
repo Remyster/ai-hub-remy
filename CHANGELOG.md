@@ -2,6 +2,11 @@
 
 Verplaatst uit CLAUDE.md op 15 december 2026 (dat bestand werd te groot). Nieuwste bovenaan.
 
+### 22 december 2026 — Kerstkwis: willekeurige modus en vaste testvraag
+
+Nieuw spel "Alles door elkaar" (14 rondes: 5 quiz, 5 wie van ons, 1 wie schreef dit, 2 tekenen, 1 race). Het eerste spel van de avond opent altijd met `TESTVRAAG` met als enige keuze `TESTNAAM`. 36 extra vragen in `EIGEN`, die leveren ruim de helft van elk potje "Wie van ons?".
+Getest: willekeurige modus helemaal uitgespeeld met 12 nep-spelers. Niet getest: live versie.
+
 ### 22 december 2026 — Kerstkwis: publiek in plaats van muziek
 
 Achtergrondmuziek staat standaard uit (knop rechtsonder zet hem aan). Nieuw: echte opnames van gelach, applaus, gejuich en een traag klapje, als mp3 in het bestand ingebakken. Bron freesound.org: groepsgelach van Corsica_S (CC BY 3.0, staat vermeld op het startscherm), de rest CC0.
