@@ -2,6 +2,11 @@
 
 Verplaatst uit CLAUDE.md op 15 december 2026 (dat bestand werd te groot). Nieuwste bovenaan.
 
+### 22 december 2026 — Kerstkwis: anonieme vragenbus (`kerst/vragen/`)
+
+Familie stuurt zonder login vragen in. Ze komen in `kerst_vragen` (Project B), zonder naam of tijdstip. Bezoekers kunnen alleen insturen via de functie `kerst_vraag_insturen` (max 300 stuks); de tabel zelf is voor anon en authenticated dicht, dus lezen kan alleen via SQL. Bewust geen `eigenaar_only`: de hub leest hem niet.
+Getest: formulier met nepdatabase op telefoonbreedte, functie en rechten in de echte database (teruggedraaid). **Niet getest:** insturen vanaf de live pagina.
+
 ### 22 december 2026 — Kerstkwis (`kerst/index.html`)
 
 Los familiespel voor op de tv, staat verder los van de hub. Telefoons doen mee via QR en praten met de tv via Supabase Realtime broadcast (Project B, kanalen `kerst-*`). Er wordt niets in de database opgeslagen. Vragen aanpassen: zoek in het bestand op `const QUIZ`.
