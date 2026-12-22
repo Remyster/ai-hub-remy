@@ -2,6 +2,10 @@
 
 Verplaatst uit CLAUDE.md op 15 december 2026 (dat bestand werd te groot). Nieuwste bovenaan.
 
+### 22 december 2026 — Kerstkwis: 36 extra "Wie van ons?"-vragen
+
+Nu 60 in totaal, per potje 8 willekeurige. Getest: heel potje met 12 nep-spelers. Niet getest: live versie.
+
 ### 22 december 2026 — Kerstkwis: anonieme vragenbus (`kerst/vragen/`)
 
 Familie stuurt zonder login vragen in. Ze komen in `kerst_vragen` (Project B), zonder naam of tijdstip. Bezoekers kunnen alleen insturen via de functie `kerst_vraag_insturen` (max 300 stuks); de tabel zelf is voor anon en authenticated dicht, dus lezen kan alleen via SQL. Bewust geen `eigenaar_only`: de hub leest hem niet.
