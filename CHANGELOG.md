@@ -2,6 +2,11 @@
 
 Verplaatst uit CLAUDE.md op 15 december 2026 (dat bestand werd te groot). Nieuwste bovenaan.
 
+### 25 december 2026 — Kerstkwis: alleen nog de familievragen
+
+De ingestuurde vragen zaten nog niet in het spel. Nu is er één spel, "De familiequiz", met alleen vragen uit `kerst_vragen` waar `verwerkt` op true staat. Alle zelfbedachte vragen en de andere spellen zijn weg (terug te halen via git, commit 20c03f6). De vragen staan niet in deze openbare repo: de tv haalt ze op via `kerst_vragen_ophalen` met een familiecode. Zet die code of de hash ervan nooit in de repo. `tekst` is de opgeschoonde versie, `vraag` blijft het origineel.
+Getest: heel potje met 12 nep-spelers en nepvragen. Niet getest: live versie.
+
 ### 22 december 2026 — Kerstkwis: Kerstbal knallen en WC-rol race
 
 De sleerace is vervangen door "Kerstbal knallen" (tikken tot de bal knalt). Nieuw: "WC-rol race" (naar beneden swipen, 30 meter). Allebei zitten ook in "Alles door elkaar", dat nu 15 rondes heeft.
